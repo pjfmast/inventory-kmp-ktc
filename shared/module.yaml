@@ -39,6 +39,7 @@ settings:
       exposedAccessors: true
   kotlin:
     serialization: enabled
+    freeCompilerArgs: [ -Xexpect-actual-classes ]
     ksp:
       processors:
         - $libs.androidx.room3.compiler

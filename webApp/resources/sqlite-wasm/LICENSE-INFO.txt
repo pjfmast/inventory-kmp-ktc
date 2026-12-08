@@ -1,0 +1,9 @@
+Vendored package: @sqlite.org/sqlite-wasm 3.54.1-build1
+Source: https://registry.npmjs.org/@sqlite.org/sqlite-wasm/-/sqlite-wasm-3.54.1-build1.tgz
+Repository: https://github.com/sqlite/sqlite-wasm/tree/3.54.1-build1
+
+The package metadata declares Apache-2.0. The bundled index.mjs also retains
+the upstream notices: its Emscripten glue code is covered by the MIT License
+and University of Illinois/NCSA Open Source License, and SQLite code is
+released under SQLite's blessing. See the license notice at the beginning of
+index.mjs and the upstream repository for the applicable license texts.

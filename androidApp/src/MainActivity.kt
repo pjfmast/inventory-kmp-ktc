@@ -1,25 +1,18 @@
-package com.example.inventory_kmp_ktc
+package avd.fsa.inventoryapp
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.tooling.preview.Preview
+import avd.fsa.inventoryapp.data.setAppContext
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        avd.fsa.inventoryapp.data.setAppContext(applicationContext)
+        setAppContext(applicationContext)
         setContent {
-            App()
+            InventoryApp()
         }
     }
-}
-
-@Preview
-@Composable
-fun AppAndroidPreview() {
-    App()
 }

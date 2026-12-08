@@ -1,5 +1,5 @@
-package com.example.inventory_kmp_ktc
+package avd.fsa.inventoryapp
 
 import androidx.compose.ui.window.ComposeUIViewController
 
-fun ViewController() = ComposeUIViewController { App() }
+fun ViewController() = ComposeUIViewController { InventoryApp() }

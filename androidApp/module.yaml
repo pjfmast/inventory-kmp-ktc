@@ -9,5 +9,5 @@ dependencies:
 settings:
   compose: enabled
   android:
-    namespace: com.example.inventory_kmp_ktc
-    applicationId: com.example.inventory_kmp_ktc
+    namespace: avd.fsa.inventoryapp
+    applicationId: avd.fsa.inventoryapp

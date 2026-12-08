@@ -10,4 +10,4 @@ dependencies:
 settings:
   compose: enabled
   jvm:
-    mainClass: com.example.inventory_kmp_ktc.MainKt
+    mainClass: avd.fsa.inventoryapp.MainKt

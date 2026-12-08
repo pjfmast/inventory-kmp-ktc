@@ -1,19 +1,26 @@
-import initSqlJs from "https://cdn.jsdelivr.net/npm/sql.js@1.14.0/+esm";
+import sqlite3InitModule from "./sqlite-wasm/index.mjs";
 
-const wasmBaseUrl = "https://cdn.jsdelivr.net/npm/sql.js@1.14.0/dist/";
 const databases = new Map();
 const statements = new Map();
-let sqlPromise;
+let sqlitePromise;
+let opfsPool;
 let nextDatabaseId = 0;
 let nextStatementId = 0;
+let requestQueue = Promise.resolve();
 
-function getSql() {
-    if (!sqlPromise) {
-        sqlPromise = initSqlJs({
-            locateFile: (file) => new URL(file, wasmBaseUrl).href,
-        });
+function getSqlite() {
+    if (!sqlitePromise) {
+        sqlitePromise = (async () => {
+            const sqlite3 = await sqlite3InitModule();
+            try {
+                opfsPool = await sqlite3.installOpfsSAHPoolVfs();
+            } catch (error) {
+                console.warn("SQLite OPFS is unavailable; using an in-memory database:", error);
+            }
+            return sqlite3;
+        })();
     }
-    return sqlPromise;
+    return sqlitePromise;
 }
 
 function respond(id, data) {
@@ -27,23 +34,26 @@ function respondWithError(id, error) {
     });
 }
 
-function sqliteType(value) {
-    if (value === null || value === undefined) return 5;
-    if (value instanceof Uint8Array || value instanceof ArrayBuffer) return 4;
-    if (typeof value === "string") return 3;
-    if (typeof value === "number") return Number.isInteger(value) ? 1 : 2;
-    return 5;
-}
-
 async function handleRequest(request) {
     const { id, data } = request;
-    const { cmd } = data;
+    const sqlite3 = await getSqlite();
 
-    switch (cmd) {
+    switch (data.cmd) {
         case "open": {
-            const SQL = await getSql();
             const databaseId = nextDatabaseId++;
-            databases.set(databaseId, new SQL.Database());
+            const fileName = data.fileName || "item_database.db";
+            const databasePath = fileName.startsWith("/") ? fileName : `/${fileName}`;
+            let database;
+
+            if (opfsPool) {
+                try {
+                    database = new opfsPool.OpfsSAHPoolDb(databasePath);
+                } catch (error) {
+                    console.warn(`Could not open persistent SQLite database ${databasePath}; using memory:`, error);
+                }
+            }
+            database ??= new sqlite3.oo1.DB(":memory:", "c");
+            databases.set(databaseId, database);
             respond(id, { databaseId });
             break;
         }
@@ -53,11 +63,15 @@ async function handleRequest(request) {
 
             const statementId = nextStatementId++;
             const statement = database.prepare(data.sql);
+            const columnNames = [];
+            for (let index = 0; index < statement.columnCount; index++) {
+                columnNames.push(sqlite3.capi.sqlite3_column_name(statement, index));
+            }
             statements.set(statementId, statement);
             respond(id, {
                 statementId,
-                parameterCount: 256,
-                columnNames: statement.getColumnNames(),
+                parameterCount: sqlite3.capi.sqlite3_bind_parameter_count(statement),
+                columnNames,
             });
             break;
         }
@@ -66,14 +80,21 @@ async function handleRequest(request) {
             if (!statement) throw new Error(`Unknown statement ID: ${data.statementId}`);
 
             statement.reset();
-            if (data.bindings?.length) statement.bind(data.bindings);
+            statement.clearBindings();
+            for (let index = 0; index < (data.bindings?.length ?? 0); index++) {
+                statement.bind(index + 1, data.bindings[index]);
+            }
 
             const rows = [];
-            while (statement.step()) rows.push(statement.get());
-            const columnNames = statement.getColumnNames();
-            const columnTypes = rows.length > 0
-                ? rows[0].map(sqliteType)
-                : columnNames.map(() => 5);
+            const columnTypes = [];
+            while (statement.step()) {
+                if (columnTypes.length === 0) {
+                    for (let index = 0; index < statement.columnCount; index++) {
+                        columnTypes.push(sqlite3.capi.sqlite3_column_type(statement, index));
+                    }
+                }
+                rows.push(statement.get([]));
+            }
 
             respond(id, { rows, columnTypes });
             break;
@@ -82,7 +103,7 @@ async function handleRequest(request) {
             if (data.statementId != null) {
                 const statement = statements.get(data.statementId);
                 if (statement) {
-                    statement.free();
+                    statement.finalize();
                     statements.delete(data.statementId);
                 }
             }
@@ -96,22 +117,20 @@ async function handleRequest(request) {
             break;
         }
         default:
-            throw new Error(`Unknown SQLite worker command: ${cmd}`);
+            throw new Error(`Unknown SQLite worker command: ${data.cmd}`);
     }
 }
 
-self.addEventListener("message", async ({ data: request }) => {
+self.addEventListener("message", ({ data: request }) => {
     if (!request || !Number.isInteger(request.id) || !request.data || typeof request.data.cmd !== "string") {
         return;
     }
 
-    try {
-        await handleRequest(request);
-    } catch (error) {
+    requestQueue = requestQueue.then(() => handleRequest(request)).catch((error) => {
         if (request.data.cmd === "close") {
             console.error("Failed to close SQLite resource:", error);
         } else {
             respondWithError(request.id, error);
         }
-    }
+    });
 });

@@ -13,6 +13,7 @@ expect val inventoryDatabaseDispatcher: CoroutineDispatcher
 fun getInventoryDatabase(): InventoryDatabase = getDatabaseBuilder()
     .setDriver(getDatabaseDriver())
     .setQueryCoroutineContext(inventoryDatabaseDispatcher)
+    .fallbackToDestructiveMigration(dropAllTables = true)
     .build()
 
 object AppContainerProvider {

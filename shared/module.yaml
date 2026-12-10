@@ -16,6 +16,10 @@ dependencies:
   - $libs.androidx.lifecycle.viewmodel.navigation3
   - $libs.androidx.room3.runtime: exported
 
+test-dependencies@jvm:
+  - $compose.uiTest
+  - $libs.kotlinx.coroutines.swing
+
 dependencies@jvm:
   - $libs.androidx.sqlite.bundled
 

@@ -1,0 +1,6 @@
+# Vendored SQLite-WASM bundle
+webApp/resources/sqlite-wasm/** linguist-vendored
+
+# Kotlin Toolchain wrapper scripts
+kotlin linguist-vendored
+kotlin.bat linguist-vendored
